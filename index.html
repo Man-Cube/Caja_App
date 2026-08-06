@@ -5,139 +5,68 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Juani Autoservicio - Caja Móvil</title>
     
-    <!-- Librería para leer Códigos de Barras -->
     <script src="https://unpkg.com/html5-qrcode"></script>
 
     <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            user-select: none;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            -webkit-tap-highlight-color: transparent;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { display: flex; flex-direction: column; height: 100dvh; background-color: #004d99; overflow: hidden; }
 
-        body {
-            display: flex;
-            flex-direction: column;
-            height: 100dvh; 
-            background-color: #004d99;
-            overflow: hidden;
-        }
-
-        header {
-            background: #005eb8;
-            color: white;
-            padding: 15px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-            z-index: 10;
-        }
-
-        .store-name { font-weight: 800; font-size: 18px; letter-spacing: 0.5px; }
+        header { background: #005eb8; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 10; }
+        .store-name { font-weight: 800; font-size: 18px; }
         #clock { font-size: 16px; font-weight: 500; }
 
-        .ticket-wrapper {
-            flex: 1; background: #f4f6f8; margin: 15px; border-radius: 12px;
-            display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-            overflow: hidden; position: relative;
-        }
+        .ticket-wrapper { flex: 1; background: #f4f6f8; margin: 15px; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(0,0,0,0.2); overflow: hidden; position: relative; }
+        .ticket-wrapper::before, .ticket-wrapper::after { content: ""; height: 10px; position: absolute; left: 0; right: 0; z-index: 5; background: radial-gradient(circle, transparent, transparent 4px, #f4f6f8 4px, #f4f6f8 10px) 0 0 / 15px 15px; }
+        .ticket-wrapper::before { top: -5px; } .ticket-wrapper::after { bottom: -5px; transform: rotate(180deg); }
 
-        .ticket-wrapper::before, .ticket-wrapper::after {
-            content: ""; height: 10px; position: absolute; left: 0; right: 0; z-index: 5;
-            background: radial-gradient(circle, transparent, transparent 4px, #f4f6f8 4px, #f4f6f8 10px) 0 0 / 15px 15px;
-        }
-        .ticket-wrapper::before { top: -5px; }
-        .ticket-wrapper::after { bottom: -5px; transform: rotate(180deg); }
+        .ticket-container { flex: 1; overflow-y: auto; padding: 20px 15px; background: repeating-linear-gradient(#f4f6f8, #f4f6f8 39px, #e0e5ec 40px); }
 
-        .ticket-container {
-            flex: 1; overflow-y: auto; padding: 20px 15px;
-            background: repeating-linear-gradient(#f4f6f8, #f4f6f8 39px, #e0e5ec 40px);
-        }
-
-        .ticket-item {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 12px 0; font-size: 15px; border-bottom: 1px solid #d1d8e0; background: #f4f6f8;
-        }
-
+        .ticket-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; font-size: 15px; border-bottom: 1px solid #d1d8e0; background: #f4f6f8; }
         .item-controls { display: flex; align-items: center; gap: 8px; }
-        .btn-qty {
-            background: #e0e5ec; border: none; border-radius: 6px; width: 32px; height: 32px;
-            font-size: 20px; font-weight: bold; color: #333; display: flex; align-items: center; justify-content: center;
-        }
+        .btn-qty { background: #e0e5ec; border: none; border-radius: 6px; width: 32px; height: 32px; font-size: 20px; font-weight: bold; color: #333; display: flex; align-items: center; justify-content: center; }
         .btn-qty:active { background: #cbd3de; }
         .item-qty-text { font-weight: bold; min-width: 20px; text-align: center; }
-        .item-details {
-            flex: 1; margin: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            color: #2c3e50; font-weight: 600;
-        }
-        .item-price { font-weight: 800; color: #2c3e50; }
+        
+        .item-details { flex: 1; margin: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #2c3e50; font-weight: 600; }
+        .price-container { display: flex; align-items: center; gap: 10px; }
+        .item-price { font-weight: 800; color: #2c3e50; min-width: 70px; text-align: right; }
+        .btn-remove-row { background: #e74c3c; color: white; border: none; border-radius: 6px; width: 32px; height: 32px; font-size: 16px; font-weight: bold; display: flex; align-items: center; justify-content: center; }
 
-        .footer-panel {
-            background: #1a252f;
-            padding: 20px 20px calc(20px + env(safe-area-inset-bottom)) 20px;
-            border-top-left-radius: 20px; border-top-right-radius: 20px; z-index: 10;
-        }
-
-        .total-row {
-            display: flex; justify-content: space-between; align-items: center;
-            color: #ecf0f1; font-size: 28px; font-weight: 900; margin-bottom: 20px; padding: 0 10px;
-        }
-
+        .footer-panel { background: #1a252f; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)) 20px; border-top-left-radius: 20px; border-top-right-radius: 20px; z-index: 10; }
+        .total-row { display: flex; justify-content: space-between; align-items: center; color: #ecf0f1; font-size: 28px; font-weight: 900; margin-bottom: 20px; padding: 0 10px; }
         .action-buttons { display: flex; gap: 10px; }
-        .btn {
-            border: none; border-radius: 12px; font-size: 16px; font-weight: 800;
-            text-transform: uppercase; color: white; display: flex; align-items: center; justify-content: center;
-        }
+        .btn { border: none; border-radius: 12px; font-size: 16px; font-weight: 800; color: white; display: flex; align-items: center; justify-content: center; }
         .btn:active { transform: scale(0.96); }
-
         .btn-cancel { background: #e74c3c; flex: 0.4; padding: 15px 0; }
         .btn-search { background: #f39c12; flex: 0.4; padding: 15px 0; font-size: 20px; }
         .btn-scan { background: #3498db; flex: 1; }
         .btn-charge { background: #2ecc71; flex: 1.2; font-size: 18px; }
 
-        /* Modales Generales */
-        .overlay {
-            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-            z-index: 100; align-items: center; justify-content: center;
-        }
-
+        /* Modales */
+        .overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 100; align-items: center; justify-content: center; }
         #modal-cobro { background: rgba(0,0,0,0.8); }
         #scanner-overlay { background: rgba(0,0,0,0.9); flex-direction: column; z-index: 200; }
-        
-        .modal-content { background: white; padding: 30px; border-radius: 15px; text-align: center; width: 80%; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; text-align: center; width: 85%; max-width: 400px; }
         .modal-content h2 { margin-bottom: 15px; color: #2ecc71; }
-        .modal-content p { font-size: 24px; font-weight: bold; margin-bottom: 25px; }
-        .modal-btn { background: #3498db; color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 18px; font-weight: bold; width: 100%; }
+        .modal-content p { font-size: 28px; font-weight: bold; margin-bottom: 20px; color: #2c3e50; }
+        .modal-btn { background: #3498db; color: white; border: none; padding: 15px 10px; border-radius: 10px; font-size: 16px; font-weight: bold; width: 100%; }
 
-        /* Pantalla de Búsqueda Manual */
-        #search-overlay {
-            background: #f4f6f8; flex-direction: column; justify-content: flex-start; z-index: 300;
-        }
+        /* Buscador */
+        #search-overlay { background: #f4f6f8; flex-direction: column; justify-content: flex-start; z-index: 300; }
         .search-header-bar { display: flex; padding: 15px; gap: 10px; background: #005eb8; width: 100%; align-items: center; }
         .search-input { flex: 1; padding: 12px; border-radius: 8px; border: none; font-size: 16px; outline: none; }
         .btn-close-search { background: #e74c3c; color: white; border: none; padding: 12px 15px; border-radius: 8px; font-weight: bold; font-size: 16px; }
         .search-results { width: 100%; flex: 1; overflow-y: auto; padding: 10px; }
-        
-        .search-result-item {
-            background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px;
-            display: flex; justify-content: space-between; align-items: center;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer;
-        }
-        .search-result-item:active { background: #e0e5ec; }
+        .search-result-item { background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
         .result-name { font-weight: bold; color: #2c3e50; }
         .result-code { font-size: 12px; color: #7f8c8d; margin-top: 4px; }
         .result-price { font-weight: 900; font-size: 18px; color: #2ecc71; }
-
     </style>
 </head>
 <body>
     <header>
         <div class="store-name">Juani Autoservicio</div>
-        <div id="clock">--:--</div>
+        <div id="clock">Cargando DB...</div>
     </header>
     
     <div class="ticket-wrapper">
@@ -152,149 +81,156 @@
         <div class="action-buttons">
             <button class="btn btn-cancel" onclick="clearTicket()">X</button>
             <button class="btn btn-search" onclick="abrirBuscador()">🔍</button>
-            <button class="btn btn-scan" onclick="iniciarEscaner()">ESCANEAR</button>
+            <button class="btn btn-scan" onclick="iniciarEscaner()">ESCAN</button>
             <button class="btn btn-charge" onclick="charge()">COBRAR</button>
         </div>
     </div>
 
-    <!-- Modal del Escáner -->
+    <!-- Modales -->
     <div id="scanner-overlay" class="overlay">
         <div id="reader" style="width: 100%; max-width: 400px; background: black;"></div>
-        <button class="btn btn-cancel" style="margin-top: 20px; width: 80%; padding: 15px;" onclick="cerrarEscaner()">CANCELAR ESCANEO</button>
+        <button class="btn btn-cancel" style="margin-top: 20px; width: 80%; padding: 15px;" onclick="cerrarEscaner()">CANCELAR</button>
     </div>
 
-    <!-- Modal del Buscador Manual -->
     <div id="search-overlay" class="overlay">
         <div class="search-header-bar">
-            <input type="text" id="search-input" class="search-input" placeholder="Buscar por código o nombre..." oninput="filtrarProductos()">
+            <input type="text" id="search-input" class="search-input" placeholder="Buscar producto..." oninput="filtrarProductos()">
             <button class="btn-close-search" onclick="cerrarBuscador()">X</button>
         </div>
-        <div class="search-results" id="search-results">
-            <!-- Los resultados aparecen acá -->
-        </div>
+        <div class="search-results" id="search-results"></div>
     </div>
 
-    <!-- Modal de Venta Cerrada -->
     <div id="modal-cobro" class="overlay">
         <div class="modal-content">
             <h2>¡Venta Registrada!</h2>
             <p id="modal-total">$0.00</p>
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <button class="modal-btn" style="background: #e67e22;" onclick="imprimirTicket('nofiscal')">📝 NOTA PEDIDO</button>
+                <button class="modal-btn" style="background: #8e44ad;" onclick="imprimirTicket('fiscal')">🧾 FISCAL</button>
+            </div>
+            
             <button class="modal-btn" onclick="closeModal()">Siguiente Cliente</button>
         </div>
     </div>
 
     <script>
+        // --- 1. CONFIGURACIÓN (TUS DATOS ACÁ) ---
+        const GOOGLE_SHEETS_URL = "PEGAR_TU_URL_DE_APPS_SCRIPT_ACA";
+        const IP_IMPRESORA = "192.168.1.50"; 
+        
+        let baseDeDatos = [];
         let total = 0;
         let html5QrCode;
         const ticketEl = document.getElementById('ticket');
         const totalEl = document.getElementById('total-price');
-        
-        // Base de datos de prueba (Simulando tu Google Sheets)
-        const baseDeDatos = [
-            { codigo: "7791234567890", nombre: "PASEO 5 SEMILLAS X 300G", precio: 1700 },
-            { codigo: "7790001234567", nombre: "YERBA PLAYADITO 500G", precio: 2500 },
-            { codigo: "7791112223334", nombre: "COCA COLA 2.25L", precio: 2800 },
-            { codigo: "7794445556667", nombre: "LECHE LA SERENISIMA 1L", precio: 1200 },
-            { codigo: "7797778889990", nombre: "PAN LACTAL BIMBO", precio: 1900 },
-            { codigo: "7790000001111", nombre: "GALLETITAS OREO", precio: 1500 },
-            { codigo: "123456", nombre: "CARAMELOS MISKY", precio: 50 },
-            { codigo: "7795000012345", nombre: "PURE DE TOMATE ARCOR", precio: 650 }
-        ];
 
-        // Reloj en tiempo real
-        setInterval(() => {
-            const now = new Date();
-            document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-        }, 1000);
+        // --- 2. MOTOR DE BASE DE DATOS ---
+        async function cargarBaseDeDatos() {
+            try {
+                const respuesta = await fetch(GOOGLE_SHEETS_URL);
+                baseDeDatos = await respuesta.json();
+                
+                setInterval(() => {
+                    const now = new Date();
+                    document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                }, 1000);
+            } catch (error) {
+                alert("Error cargando precios de Google Sheets.");
+                document.getElementById('clock').innerText = "Error BD";
+            }
+        }
+        cargarBaseDeDatos();
 
-        // --- LÓGICA DEL ESCÁNER ---
+        // --- 3. MOTOR DE IMPRESIÓN (HASAR) ---
+        async function imprimirTicket(tipo) {
+            let paqueteDeDatos = {};
+            const botones = document.querySelectorAll('.modal-btn');
+            
+            if (tipo === 'fiscal') {
+                paqueteDeDatos = { accion: "TiqueFactura", totalVenta: total, tipoComprobante: "C" };
+                botones[1].innerText = "⏳ ENVIANDO...";
+            } else {
+                paqueteDeDatos = { accion: "DocumentoNoFiscal", texto: "PRESUPUESTO - JUANI AUTOSERVICIO", totalVenta: total };
+                botones[0].innerText = "⏳ ENVIANDO...";
+            }
+
+            try {
+                const respuesta = await fetch(`http://${IP_IMPRESORA}/api/impresion`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(paqueteDeDatos)
+                });
+
+                if (respuesta.ok) {
+                    closeModal(); 
+                } else {
+                    alert("Error. ¿Impresora ocupada por la Scanntech?");
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                alert("No me pude comunicar con la impresora por Wi-Fi.");
+            } finally {
+                botones[0].innerText = "📝 NOTA PEDIDO";
+                botones[1].innerText = "🧾 FISCAL";
+            }
+        }
+
+        // --- 4. MOTOR DE ESCÁNER ---
         function iniciarEscaner() {
             document.getElementById('scanner-overlay').style.display = 'flex';
             html5QrCode = new Html5Qrcode("reader");
-            
-            const config = { fps: 10, qrbox: { width: 250, height: 150 } };
-            html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess)
-            .catch((err) => {
-                alert("Error al abrir la cámara. Dale permisos a la página.");
-                cerrarEscaner();
-            });
+            html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 150 } }, onScanSuccess)
+            .catch(() => { alert("Error cámara"); cerrarEscaner(); });
         }
 
-        function onScanSuccess(codigoLeido, decodedResult) {
+        function onScanSuccess(codigoLeido) {
             cerrarEscaner();
-            
-            // Busca si existe en la base
             const productoEncontrado = baseDeDatos.find(p => p.codigo === codigoLeido);
-            
             if (productoEncontrado) {
                 agregarAlTicket(productoEncontrado);
             } else {
-                // Si no existe, lo agrega igual como genérico para que no se trabe tu prueba
-                agregarAlTicket({
-                    codigo: codigoLeido,
-                    nombre: "PROD. ESCANEADO " + codigoLeido.substring(codigoLeido.length - 4),
-                    precio: Math.floor(Math.random() * 2000) + 500
-                });
+                alert("Producto no encontrado: " + codigoLeido);
             }
         }
 
         function cerrarEscaner() {
             if (html5QrCode) {
-                html5QrCode.stop().then(() => {
-                    document.getElementById('scanner-overlay').style.display = 'none';
-                }).catch(() => document.getElementById('scanner-overlay').style.display = 'none');
+                html5QrCode.stop().then(() => document.getElementById('scanner-overlay').style.display = 'none')
+                .catch(() => document.getElementById('scanner-overlay').style.display = 'none');
             } else {
                 document.getElementById('scanner-overlay').style.display = 'none';
             }
         }
 
-        // --- LÓGICA DEL BUSCADOR MANUAL ---
+        // --- 5. BUSCADOR MANUAL ---
         function abrirBuscador() {
             document.getElementById('search-overlay').style.display = 'flex';
             document.getElementById('search-input').value = '';
             document.getElementById('search-results').innerHTML = '';
-            // Auto enfoca el teclado luego de medio segundo
             setTimeout(() => document.getElementById('search-input').focus(), 500);
         }
 
-        function cerrarBuscador() {
-            document.getElementById('search-overlay').style.display = 'none';
-        }
+        function cerrarBuscador() { document.getElementById('search-overlay').style.display = 'none'; }
 
         function filtrarProductos() {
             const texto = document.getElementById('search-input').value.toLowerCase();
             const resultadosDiv = document.getElementById('search-results');
             resultadosDiv.innerHTML = '';
-
-            if (texto.length < 2) return; // Espera a que escribas 2 letras o números
-
-            const filtrados = baseDeDatos.filter(p => 
-                p.nombre.toLowerCase().includes(texto) || p.codigo.includes(texto)
-            );
-
+            if (texto.length < 2) return;
+            const filtrados = baseDeDatos.filter(p => p.nombre.toLowerCase().includes(texto) || p.codigo.includes(texto));
             filtrados.forEach(p => {
                 const item = document.createElement('div');
                 item.className = 'search-result-item';
-                item.innerHTML = `
-                    <div class="result-info">
-                        <div class="result-name">${p.nombre}</div>
-                        <div class="result-code">${p.codigo}</div>
-                    </div>
-                    <div class="result-price">$${p.precio}</div>
-                `;
-                // Al tocar el producto, lo agrega y cierra el buscador
-                item.onclick = () => {
-                    agregarAlTicket(p);
-                    cerrarBuscador();
-                };
+                item.innerHTML = `<div class="result-info"><div class="result-name">${p.nombre}</div><div class="result-code">${p.codigo}</div></div><div class="result-price">$${p.precio}</div>`;
+                item.onclick = () => { agregarAlTicket(p); cerrarBuscador(); };
                 resultadosDiv.appendChild(item);
             });
         }
 
-        // --- LÓGICA DEL TICKET ---
+        // --- 6. GESTIÓN DEL TICKET VISUAL ---
         function agregarAlTicket(producto) {
             total += producto.precio;
-            
             const item = document.createElement('div');
             item.className = 'ticket-item';
             item.innerHTML = `
@@ -304,9 +240,10 @@
                     <button class="btn-qty" onclick="changeQty(this, 1, ${producto.precio})">+</button>
                 </div>
                 <div class="item-details">${producto.nombre}</div>
-                <div class="item-price">$${producto.precio.toFixed(2)}</div>
-            `;
-            
+                <div class="price-container">
+                    <div class="item-price">$${producto.precio.toFixed(2)}</div>
+                    <button class="btn-remove-row" onclick="eliminarFila(this, ${producto.precio})">X</button>
+                </div>`;
             ticketEl.appendChild(item);
             ticketEl.scrollTop = ticketEl.scrollHeight;
             updateTotal();
@@ -315,27 +252,24 @@
         function changeQty(btn, change, basePrice) {
             const qtySpan = btn.parentElement.querySelector('.item-qty-text');
             let currentQty = parseInt(qtySpan.innerText);
-            
-            if(currentQty === 1 && change === -1) {
-                btn.closest('.ticket-item').remove();
-                total -= basePrice;
-            } else {
-                currentQty += change;
-                qtySpan.innerText = currentQty;
-                total += (basePrice * change);
-                const priceDiv = btn.closest('.ticket-item').querySelector('.item-price');
-                priceDiv.innerText = '$' + (basePrice * currentQty).toFixed(2);
-            }
+            if(currentQty === 1 && change === -1) return; 
+            currentQty += change;
+            qtySpan.innerText = currentQty;
+            total += (basePrice * change);
+            btn.closest('.ticket-item').querySelector('.item-price').innerText = '$' + (basePrice * currentQty).toFixed(2);
+            updateTotal();
+        }
+
+        function eliminarFila(btn, basePrice) {
+            const fila = btn.closest('.ticket-item');
+            total -= (basePrice * parseInt(fila.querySelector('.item-qty-text').innerText));
+            fila.remove();
             updateTotal();
         }
 
         function clearTicket() {
             if(total === 0) return;
-            if(confirm('¿Seguro que querés cancelar toda la venta?')) {
-                ticketEl.innerHTML = '';
-                total = 0;
-                updateTotal();
-            }
+            if(confirm('¿Seguro que querés vaciar todo?')) { ticketEl.innerHTML = ''; total = 0; updateTotal(); }
         }
 
         function updateTotal() {
@@ -350,9 +284,7 @@
 
         function closeModal() {
             document.getElementById('modal-cobro').style.display = 'none';
-            ticketEl.innerHTML = '';
-            total = 0;
-            updateTotal();
+            ticketEl.innerHTML = ''; total = 0; updateTotal();
         }
     </script>
 </body>
