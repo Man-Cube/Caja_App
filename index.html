@@ -127,44 +127,43 @@
 
         // --- 2. MOTOR DE BASE DE DATOS ---
 // --- 2. MOTOR DE BASE DE DATOS (OFFLINE-FIRST) ---
+// --- 2. MOTOR DE BASE DE DATOS (OFFLINE-FIRST) ---
 async function cargarBaseDeDatos() {
-    // 1. Arrancamos leyendo la memoria local (Caché)
-    // Esto hace que, haya o no haya internet, la caja funcione AL INSTANTE.
+    // 1. ARRANCAMOS EL RELOJ AL TOQUE
+    // Esto pisa el "Cargando DB..." inmediatamente sin importar si hay internet o no.
+    setInterval(() => {
+        const now = new Date();
+        document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+    }, 1000);
+
+    // 2. Leemos la memoria local (Caché) al instante
     const cacheLocal = localStorage.getItem('preciosJuani');
     if (cacheLocal) {
         baseDeDatos = JSON.parse(cacheLocal);
         console.log("✅ Precios cargados desde la memoria offline.");
     }
 
-    // 2. Intentamos buscar precios nuevos en silencio (en segundo plano)
+    // 3. Intentamos buscar precios nuevos en segundo plano
     try {
         const respuesta = await fetch(GOOGLE_SHEETS_URL);
         if (!respuesta.ok) throw new Error("Error en la respuesta del servidor");
         
         const datosActualizados = await respuesta.json();
         
-        // 3. Si hay internet y bajó los datos, actualizamos la memoria local
+        // Si hay internet y bajó los datos, actualizamos la memoria local
         baseDeDatos = datosActualizados;
         localStorage.setItem('preciosJuani', JSON.stringify(datosActualizados));
         console.log("☁️ Base de datos sincronizada con Scanntech/Sheets.");
         
     } catch (error) {
-        // Si no hay internet, el código cae acá, pero no pasa nada 
-        // porque ya cargamos los datos en el paso 1.
-        console.warn("⚠️ Sin internet. Trabajando con los precios guardados en caché.");
+        console.warn("⚠️ Sin internet o tardó mucho. Trabajando con los precios guardados en caché.");
         
         if (!cacheLocal) {
-            // Solo tira error si es la PRIMERA vez que se abre la app y no hay internet
+            // Solo tira alerta si es la PRIMERA vez que se abre la app en ese celu/PC y no hay internet
             alert("No hay conexión y no hay precios guardados. Conectate al menos una vez para descargar la base.");
-            document.getElementById('clock').innerText = "Error BD";
+            document.getElementById('clock').innerText = "Sin Base de Datos";
         }
     }
-
-    // Arrancamos el reloj
-    setInterval(() => {
-        const now = new Date();
-        document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-    }, 1000);
 }
 
         // --- 3. MOTOR DE IMPRESIÓN (HASAR) ---
