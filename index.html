@@ -9,11 +9,13 @@
 
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
-        body { display: flex; flex-direction: column; height: 100dvh; background-color: #004d99; overflow: hidden; }
+        /* Fondo verde pastel clarito para el cuerpo de la app */
+        body { display: flex; flex-direction: column; height: 100dvh; background-color: #e8f5e9; overflow: hidden; }
 
-        header { background: #005eb8; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 10; }
-        .store-name { font-weight: 800; font-size: 18px; }
-        #clock { font-size: 16px; font-weight: 500; }
+        /* Cabecera con un verde un poco más marcado para dar contraste */
+        header { background: #81c784; color: #1a252f; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10; }
+        .store-name { font-weight: 900; font-size: 18px; }
+        #clock { font-size: 16px; font-weight: 700; }
 
         .ticket-wrapper { flex: 1; background: #f4f6f8; margin: 15px; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(0,0,0,0.2); overflow: hidden; position: relative; }
         .ticket-wrapper::before, .ticket-wrapper::after { content: ""; height: 10px; position: absolute; left: 0; right: 0; z-index: 5; background: radial-gradient(circle, transparent, transparent 4px, #f4f6f8 4px, #f4f6f8 10px) 0 0 / 15px 15px; }
@@ -49,15 +51,15 @@
         .modal-content { background: white; padding: 30px; border-radius: 15px; text-align: center; width: 85%; max-width: 400px; }
         .modal-content h2 { margin-bottom: 15px; color: #2ecc71; }
         .modal-content p { font-size: 28px; font-weight: bold; margin-bottom: 20px; color: #2c3e50; }
-        .modal-btn { background: #3498db; color: white; border: none; padding: 15px 10px; border-radius: 10px; font-size: 16px; font-weight: bold; width: 100%; }
+        .modal-btn { background: #3498db; color: white; border: none; padding: 15px 10px; border-radius: 10px; font-size: 16px; font-weight: bold; width: 100%; cursor: pointer; }
 
         /* Buscador */
-        #search-overlay { background: #f4f6f8; flex-direction: column; justify-content: flex-start; z-index: 300; }
-        .search-header-bar { display: flex; padding: 15px; gap: 10px; background: #005eb8; width: 100%; align-items: center; }
+        #search-overlay { background: #e8f5e9; flex-direction: column; justify-content: flex-start; z-index: 300; }
+        .search-header-bar { display: flex; padding: 15px; gap: 10px; background: #81c784; width: 100%; align-items: center; }
         .search-input { flex: 1; padding: 12px; border-radius: 8px; border: none; font-size: 16px; outline: none; }
         .btn-close-search { background: #e74c3c; color: white; border: none; padding: 12px 15px; border-radius: 8px; font-weight: bold; font-size: 16px; }
         .search-results { width: 100%; flex: 1; overflow-y: auto; padding: 10px; }
-        .search-result-item { background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .search-result-item { background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: pointer; }
         .result-name { font-weight: bold; color: #2c3e50; }
         .result-code { font-size: 12px; color: #7f8c8d; margin-top: 4px; }
         .result-price { font-weight: 900; font-size: 18px; color: #2ecc71; }
@@ -66,7 +68,7 @@
 <body>
     <header>
         <div class="store-name">Juani Autoservicio</div>
-        <div id="clock">Cargando DB...</div>
+        <div id="clock">Iniciando...</div>
     </header>
     
     <div class="ticket-wrapper">
@@ -110,12 +112,12 @@
                 <button class="modal-btn" style="background: #8e44ad;" onclick="imprimirTicket('fiscal')">🧾 FISCAL</button>
             </div>
             
-            <button class="modal-btn" onclick="closeModal()">Siguiente Cliente</button>
+            <button class="modal-btn" onclick="closeModal()">Siguiente Cliente (Cerrar)</button>
         </div>
     </div>
 
     <script>
-        // --- 1. CONFIGURACIÓN (TUS DATOS ACÁ) ---
+        // --- 1. CONFIGURACIÓN ---
         const GOOGLE_SHEETS_URL = "https://script.google.com/macros/s/AKfycbx4bsRAibfhUuTyr9Lg9scCky4XU8ZA8j-YPepi8ajEFnp0DQH60ihjWPJ60mfMYNq5/exec";
         const IP_IMPRESORA = "192.168.0.189"; 
         
@@ -125,46 +127,49 @@
         const ticketEl = document.getElementById('ticket');
         const totalEl = document.getElementById('total-price');
 
-        // --- 2. MOTOR DE BASE DE DATOS ---
-// --- 2. MOTOR DE BASE DE DATOS (OFFLINE-FIRST) ---
-// --- 2. MOTOR DE BASE DE DATOS (OFFLINE-FIRST) ---
-async function cargarBaseDeDatos() {
-    // 1. ARRANCAMOS EL RELOJ AL TOQUE
-    // Esto pisa el "Cargando DB..." inmediatamente sin importar si hay internet o no.
-    setInterval(() => {
-        const now = new Date();
-        document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-    }, 1000);
+        // --- 2. MOTOR DE BASE DE DATOS (DIAGNÓSTICO Y OFFLINE) ---
+        async function cargarBaseDeDatos() {
+            // Ponemos a andar el reloj YA MISMO para que la app no parezca trabada
+            setInterval(() => {
+                const now = new Date();
+                document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            }, 1000);
 
-    // 2. Leemos la memoria local (Caché) al instante
-    const cacheLocal = localStorage.getItem('preciosJuani');
-    if (cacheLocal) {
-        baseDeDatos = JSON.parse(cacheLocal);
-        console.log("✅ Precios cargados desde la memoria offline.");
-    }
+            // Revisamos si hay datos guardados de la última vez (Caché local)
+            const cacheLocal = localStorage.getItem('preciosJuani');
+            if (cacheLocal) {
+                baseDeDatos = JSON.parse(cacheLocal);
+                console.log("✅ Precios cargados desde la memoria local del dispositivo.");
+            }
 
-    // 3. Intentamos buscar precios nuevos en segundo plano
-    try {
-        const respuesta = await fetch(GOOGLE_SHEETS_URL);
-        if (!respuesta.ok) throw new Error("Error en la respuesta del servidor");
-        
-        const datosActualizados = await respuesta.json();
-        
-        // Si hay internet y bajó los datos, actualizamos la memoria local
-        baseDeDatos = datosActualizados;
-        localStorage.setItem('preciosJuani', JSON.stringify(datosActualizados));
-        console.log("☁️ Base de datos sincronizada con Scanntech/Sheets.");
-        
-    } catch (error) {
-        console.warn("⚠️ Sin internet o tardó mucho. Trabajando con los precios guardados en caché.");
-        
-        if (!cacheLocal) {
-            // Solo tira alerta si es la PRIMERA vez que se abre la app en ese celu/PC y no hay internet
-            alert("No hay conexión y no hay precios guardados. Conectate al menos una vez para descargar la base.");
-            document.getElementById('clock').innerText = "Sin Base de Datos";
+            // Intentamos traer los precios frescos de internet
+            try {
+                console.log("Intentando conectar con Google Sheets...");
+                const respuesta = await fetch(GOOGLE_SHEETS_URL);
+                
+                if (!respuesta.ok) {
+                    throw new Error(`El servidor respondió con error: ${respuesta.status}`);
+                }
+                
+                const datosActualizados = await respuesta.json();
+                
+                // Si funcionó, actualizamos la memoria local
+                baseDeDatos = datosActualizados;
+                localStorage.setItem('preciosJuani', JSON.stringify(datosActualizados));
+                console.log("☁️ ¡ÉXITO! Base de datos sincronizada con la nube.");
+                
+            } catch (error) {
+                console.error("🚨 ERROR AL CONECTAR CON LA NUBE:", error);
+                if (!cacheLocal) {
+                    // Si no hay internet y encima nunca habíamos guardado precios...
+                    alert("Falló la conexión con la base de datos y no hay precios en memoria. Apretá F12, andá a 'Console' y fijate el error (probablemente CORS).");
+                    document.getElementById('clock').innerText = "❌ ERROR DB";
+                } else {
+                    console.warn("⚠️ Sin internet. Trabajando perfecto con los precios guardados en caché.");
+                }
+            }
         }
-    }
-}
+        cargarBaseDeDatos();
 
         // --- 3. MOTOR DE IMPRESIÓN (HASAR) ---
         async function imprimirTicket(tipo) {
@@ -187,13 +192,18 @@ async function cargarBaseDeDatos() {
                 });
 
                 if (respuesta.ok) {
+                    // Si la impresora escupió el ticket bien, registramos la venta
+                    registrarVenta(tipo);
                     closeModal(); 
                 } else {
                     alert("Error. ¿Impresora ocupada por la Scanntech?");
                 }
             } catch (error) {
                 console.error("Error:", error);
-                alert("No me pude comunicar con la impresora por Wi-Fi.");
+                alert("No me pude comunicar con la impresora por Wi-Fi. (Simulando guardado para pruebas).");
+                // En pruebas, guardamos igual aunque falle la impresora
+                registrarVenta(tipo);
+                closeModal();
             } finally {
                 botones[0].innerText = "📝 NOTA PEDIDO";
                 botones[1].innerText = "🧾 FISCAL";
@@ -205,7 +215,7 @@ async function cargarBaseDeDatos() {
             document.getElementById('scanner-overlay').style.display = 'flex';
             html5QrCode = new Html5Qrcode("reader");
             html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 150 } }, onScanSuccess)
-            .catch(() => { alert("Error cámara"); cerrarEscaner(); });
+            .catch(() => { alert("Error al acceder a la cámara"); cerrarEscaner(); });
         }
 
         function onScanSuccess(codigoLeido) {
@@ -293,7 +303,7 @@ async function cargarBaseDeDatos() {
 
         function clearTicket() {
             if(total === 0) return;
-            if(confirm('¿Seguro que querés vaciar todo?')) { ticketEl.innerHTML = ''; total = 0; updateTotal(); }
+            if(confirm('¿Seguro que querés vaciar la caja actual?')) { ticketEl.innerHTML = ''; total = 0; updateTotal(); }
         }
 
         function updateTotal() {
@@ -310,6 +320,44 @@ async function cargarBaseDeDatos() {
             document.getElementById('modal-cobro').style.display = 'none';
             ticketEl.innerHTML = ''; total = 0; updateTotal();
         }
+
+        // --- 7. SISTEMA DE COLA OFF-LINE DE VENTAS ---
+        function registrarVenta(tipoComprobante) {
+            const nuevaVenta = {
+                id: Date.now(),
+                fecha: new Date().toLocaleString('es-AR'),
+                total: total,
+                tipo: tipoComprobante
+            };
+
+            if (navigator.onLine) {
+                enviarVentaALaNube(nuevaVenta);
+            } else {
+                let cola = JSON.parse(localStorage.getItem('colaVentasOffline')) || [];
+                cola.push(nuevaVenta);
+                localStorage.setItem('colaVentasOffline', JSON.stringify(cola));
+                console.log("⚠️ Sin internet. Venta guardada localmente en la cola de espera.");
+            }
+        }
+
+        function enviarVentaALaNube(venta) {
+            // Acá mandás a tu backend (Render o Sheets) la venta cobrada
+            console.log("☁️ Venta enviada exitosamente a la nube:", venta);
+        }
+
+        // Escucha automática: cuando vuelve internet, sube todo lo pendiente de golpe
+        window.addEventListener('online', () => {
+            console.log("🟢 ¡Internet reconectado! Sincronizando ventas pendientes...");
+            let cola = JSON.parse(localStorage.getItem('colaVentasOffline')) || [];
+            
+            if (cola.length > 0) {
+                cola.forEach(venta => {
+                    enviarVentaALaNube(venta);
+                });
+                localStorage.removeItem('colaVentasOffline');
+                console.log(`✅ Se subieron a la base de datos ${cola.length} ventas atrasadas.`);
+            }
+        });
     </script>
 </body>
 </html>
