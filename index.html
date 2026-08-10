@@ -14,7 +14,6 @@
         header { background: #81c784; color: #1a252f; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10; }
         .store-name { font-weight: 900; font-size: 18px; }
         
-        /* Contenedor para el botón de ventas y el reloj */
         .header-derecha { display: flex; gap: 15px; align-items: center; }
         .btn-ventas-header { background: #2ecc71; border: none; padding: 6px 12px; border-radius: 8px; color: white; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
         .btn-ventas-header:active { transform: scale(0.95); }
@@ -126,12 +125,17 @@
             <h2>¡Venta Registrada!</h2>
             <p id="modal-total">$0.00</p>
             
-            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
-                <button class="modal-btn" style="background: #e67e22;" onclick="imprimirTicket('nofiscal')">📝 NOTA PEDIDO</button>
-                <button class="modal-btn" style="background: #8e44ad;" onclick="imprimirTicket('fiscal')">🧾 FISCAL</button>
+            <!-- Botones Actualizados -->
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px;">
+                <div style="display: flex; gap: 10px;">
+                    <button class="modal-btn" style="background: #e67e22;" onclick="imprimirTicket('nofiscal')">📝 NOTA PEDIDO</button>
+                    <button class="modal-btn" style="background: #8e44ad;" onclick="imprimirTicket('fiscal')">🧾 FISCAL</button>
+                </div>
+                <!-- Botón directo para probar sin que se cuelgue -->
+                <button class="modal-btn" style="background: #2ecc71; font-size: 18px;" onclick="cobrarSinTicket()">💰 COBRAR (Sin imprimir)</button>
             </div>
             
-            <button class="modal-btn" onclick="closeModal()">Siguiente Cliente (Cerrar)</button>
+            <button class="modal-btn" style="background: #95a5a6;" onclick="closeModal()">Cancelar y volver (No registra)</button>
         </div>
     </div>
 
@@ -156,28 +160,18 @@
             const cacheLocal = localStorage.getItem('preciosJuani');
             if (cacheLocal) {
                 baseDeDatos = JSON.parse(cacheLocal);
-                console.log("✅ Precios cargados desde la memoria local del dispositivo.");
             }
 
             try {
-                console.log("Intentando conectar con Google Sheets...");
                 const respuesta = await fetch(GOOGLE_SHEETS_URL);
-                
-                if (!respuesta.ok) {
-                    throw new Error(`El servidor respondió con error: ${respuesta.status}`);
-                }
+                if (!respuesta.ok) throw new Error(`El servidor respondió con error: ${respuesta.status}`);
                 
                 const datosActualizados = await respuesta.json();
                 baseDeDatos = datosActualizados;
                 localStorage.setItem('preciosJuani', JSON.stringify(datosActualizados));
-                console.log("☁️ ¡ÉXITO! Base de datos sincronizada con la nube.");
                 
             } catch (error) {
-                console.error("🚨 ERROR AL CONECTAR CON LA NUBE:", error);
-                if (!cacheLocal) {
-                    alert("Falló la conexión con la base de datos y no hay precios en memoria. Apretá F12, andá a 'Console' y fijate el error (probablemente CORS).");
-                    document.getElementById('clock').innerText = "❌ ERROR DB";
-                }
+                console.warn("Trabajando offline o error de conexión.");
             }
         }
         cargarBaseDeDatos();
@@ -195,28 +189,42 @@
                 botones[0].innerText = "⏳ ENVIANDO...";
             }
 
+            // Le damos 3 segundos máximo a la impresora para que responda, sino se corta y simula la venta
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3000);
+
             try {
                 const respuesta = await fetch(`http://${IP_IMPRESORA}/api/impresion`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(paqueteDeDatos)
+                    body: JSON.stringify(paqueteDeDatos),
+                    signal: controller.signal
                 });
+                clearTimeout(timeoutId);
 
                 if (respuesta.ok) {
                     registrarVenta(tipo);
-                    closeModal(); 
+                    closeModalTotal(); 
                 } else {
-                    alert("Error. ¿Impresora ocupada por la Scanntech?");
+                    alert("Error en la impresora. Simulación de guardado activa.");
+                    registrarVenta(tipo);
+                    closeModalTotal();
                 }
             } catch (error) {
-                console.error("Error:", error);
-                alert("No me pude comunicar con la impresora por Wi-Fi. (Simulando guardado para pruebas).");
+                clearTimeout(timeoutId);
+                console.log("No se encontró impresora en la red actual. Registrando venta igual...");
                 registrarVenta(tipo);
-                closeModal();
+                closeModalTotal();
             } finally {
                 botones[0].innerText = "📝 NOTA PEDIDO";
                 botones[1].innerText = "🧾 FISCAL";
             }
+        }
+
+        // Nueva función para cobrar rápido sin renegar con impresoras
+        function cobrarSinTicket() {
+            registrarVenta('sinticket');
+            closeModalTotal();
         }
 
         // --- 4. MOTOR DE ESCÁNER ---
@@ -326,6 +334,12 @@
         }
 
         function closeModal() {
+            // Este botón ahora solo cancela y NO borra el monto ni el ticket
+            document.getElementById('modal-cobro').style.display = 'none';
+        }
+
+        function closeModalTotal() {
+            // Esta función limpia todo DESPUÉS de un cobro exitoso
             document.getElementById('modal-cobro').style.display = 'none';
             ticketEl.innerHTML = ''; total = 0; updateTotal();
         }
@@ -348,7 +362,6 @@
                 let cola = JSON.parse(localStorage.getItem('colaVentasOffline')) || [];
                 cola.push(nuevaVenta);
                 localStorage.setItem('colaVentasOffline', JSON.stringify(cola));
-                console.log("⚠️ Sin internet. Venta guardada localmente en la cola de espera.");
             }
         }
 
@@ -357,24 +370,26 @@
         }
 
         window.addEventListener('online', () => {
-            console.log("🟢 ¡Internet reconectado! Sincronizando ventas pendientes...");
             let cola = JSON.parse(localStorage.getItem('colaVentasOffline')) || [];
-            
             if (cola.length > 0) {
                 cola.forEach(venta => { enviarVentaALaNube(venta); });
                 localStorage.removeItem('colaVentasOffline');
-                console.log(`✅ Se subieron a la base de datos ${cola.length} ventas atrasadas.`);
             }
         });
 
         // --- 8. CONTROL DE VENTAS DEL DÍA ---
         function sumarAVentasDelDia(monto) {
             const fechaHoy = new Date().toLocaleDateString('es-AR');
-            // Traemos lo guardado, si no hay nada armamos un contador en 0
-            let datosDia = JSON.parse(localStorage.getItem('ventasDelDia')) || { fecha: fechaHoy, total: 0, tickets: 0 };
+            let datosDia;
             
-            // Si la fecha de hoy es distinta a la guardada (cambió de día), reseteamos a 0
-            if (datosDia.fecha !== fechaHoy) {
+            // Le metí una protección por si se corrompe la memoria del navegador
+            try {
+                datosDia = JSON.parse(localStorage.getItem('ventasDelDia'));
+            } catch(e) {
+                datosDia = null;
+            }
+            
+            if (!datosDia || datosDia.fecha !== fechaHoy) {
                 datosDia = { fecha: fechaHoy, total: 0, tickets: 0 };
             }
             
@@ -386,10 +401,15 @@
 
         function verVentasDelDia() {
             const fechaHoy = new Date().toLocaleDateString('es-AR');
-            let datosDia = JSON.parse(localStorage.getItem('ventasDelDia')) || { fecha: fechaHoy, total: 0, tickets: 0 };
+            let datosDia;
             
-            // Verificamos si cambió de día antes de mostrar para no dar datos viejos
-            if (datosDia.fecha !== fechaHoy) {
+            try {
+                datosDia = JSON.parse(localStorage.getItem('ventasDelDia'));
+            } catch(e) {
+                datosDia = null;
+            }
+
+            if (!datosDia || datosDia.fecha !== fechaHoy) {
                 datosDia = { fecha: fechaHoy, total: 0, tickets: 0 };
             }
 
@@ -407,7 +427,7 @@
             if(confirm('¿Seguro que querés poner en cero las ventas de hoy? Esto es útil para arrancar un nuevo turno. No borra las ventas ya enviadas a la nube.')) {
                 const fechaHoy = new Date().toLocaleDateString('es-AR');
                 localStorage.setItem('ventasDelDia', JSON.stringify({ fecha: fechaHoy, total: 0, tickets: 0 }));
-                verVentasDelDia(); // Refrescamos los números en el modal
+                verVentasDelDia();
             }
         }
     </script>
