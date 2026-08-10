@@ -9,12 +9,16 @@
 
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
-        /* Fondo verde pastel clarito para el cuerpo de la app */
         body { display: flex; flex-direction: column; height: 100dvh; background-color: #e8f5e9; overflow: hidden; }
 
-        /* Cabecera con un verde un poco más marcado para dar contraste */
         header { background: #81c784; color: #1a252f; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10; }
         .store-name { font-weight: 900; font-size: 18px; }
+        
+        /* Contenedor para el botón de ventas y el reloj */
+        .header-derecha { display: flex; gap: 15px; align-items: center; }
+        .btn-ventas-header { background: #2ecc71; border: none; padding: 6px 12px; border-radius: 8px; color: white; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .btn-ventas-header:active { transform: scale(0.95); }
+        
         #clock { font-size: 16px; font-weight: 700; }
 
         .ticket-wrapper { flex: 1; background: #f4f6f8; margin: 15px; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(0,0,0,0.2); overflow: hidden; position: relative; }
@@ -46,7 +50,7 @@
 
         /* Modales */
         .overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 100; align-items: center; justify-content: center; }
-        #modal-cobro { background: rgba(0,0,0,0.8); }
+        #modal-cobro, #modal-ventas-dia { background: rgba(0,0,0,0.8); }
         #scanner-overlay { background: rgba(0,0,0,0.9); flex-direction: column; z-index: 200; }
         .modal-content { background: white; padding: 30px; border-radius: 15px; text-align: center; width: 85%; max-width: 400px; }
         .modal-content h2 { margin-bottom: 15px; color: #2ecc71; }
@@ -68,7 +72,10 @@
 <body>
     <header>
         <div class="store-name">Juani Autoservicio</div>
-        <div id="clock">Iniciando...</div>
+        <div class="header-derecha">
+            <button class="btn-ventas-header" onclick="verVentasDelDia()">💵 Hoy</button>
+            <div id="clock">Iniciando...</div>
+        </div>
     </header>
     
     <div class="ticket-wrapper">
@@ -88,7 +95,19 @@
         </div>
     </div>
 
-    <!-- Modales -->
+    <!-- Modal de Resumen del Día -->
+    <div id="modal-ventas-dia" class="overlay">
+        <div class="modal-content">
+            <h2 style="color: #2c3e50;">📊 Resumen del Día</h2>
+            <p id="texto-ventas-dia" style="font-size: 36px; color: #2ecc71; font-weight: 900; margin-bottom: 5px;">$0.00</p>
+            <p id="texto-cantidad-tickets" style="font-size: 16px; color: #7f8c8d; font-weight: normal; margin-bottom: 25px;">0 tickets emitidos</p>
+            
+            <button class="modal-btn" onclick="cerrarModalVentasDia()">Cerrar</button>
+            <button class="modal-btn" style="background: #e74c3c; margin-top: 10px; font-size: 14px;" onclick="blanquearVentasDia()">🔄 Arrancar nuevo turno</button>
+        </div>
+    </div>
+
+    <!-- Modales Restantes -->
     <div id="scanner-overlay" class="overlay">
         <div id="reader" style="width: 100%; max-width: 400px; background: black;"></div>
         <button class="btn btn-cancel" style="margin-top: 20px; width: 80%; padding: 15px;" onclick="cerrarEscaner()">CANCELAR</button>
@@ -129,20 +148,17 @@
 
         // --- 2. MOTOR DE BASE DE DATOS (DIAGNÓSTICO Y OFFLINE) ---
         async function cargarBaseDeDatos() {
-            // Ponemos a andar el reloj YA MISMO para que la app no parezca trabada
             setInterval(() => {
                 const now = new Date();
                 document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
             }, 1000);
 
-            // Revisamos si hay datos guardados de la última vez (Caché local)
             const cacheLocal = localStorage.getItem('preciosJuani');
             if (cacheLocal) {
                 baseDeDatos = JSON.parse(cacheLocal);
                 console.log("✅ Precios cargados desde la memoria local del dispositivo.");
             }
 
-            // Intentamos traer los precios frescos de internet
             try {
                 console.log("Intentando conectar con Google Sheets...");
                 const respuesta = await fetch(GOOGLE_SHEETS_URL);
@@ -152,8 +168,6 @@
                 }
                 
                 const datosActualizados = await respuesta.json();
-                
-                // Si funcionó, actualizamos la memoria local
                 baseDeDatos = datosActualizados;
                 localStorage.setItem('preciosJuani', JSON.stringify(datosActualizados));
                 console.log("☁️ ¡ÉXITO! Base de datos sincronizada con la nube.");
@@ -161,20 +175,17 @@
             } catch (error) {
                 console.error("🚨 ERROR AL CONECTAR CON LA NUBE:", error);
                 if (!cacheLocal) {
-                    // Si no hay internet y encima nunca habíamos guardado precios...
                     alert("Falló la conexión con la base de datos y no hay precios en memoria. Apretá F12, andá a 'Console' y fijate el error (probablemente CORS).");
                     document.getElementById('clock').innerText = "❌ ERROR DB";
-                } else {
-                    console.warn("⚠️ Sin internet. Trabajando perfecto con los precios guardados en caché.");
                 }
             }
         }
         cargarBaseDeDatos();
 
-        // --- 3. MOTOR DE IMPRESIÓN (HASAR) ---
+        // --- 3. MOTOR DE IMPRESIÓN Y REGISTRO ---
         async function imprimirTicket(tipo) {
             let paqueteDeDatos = {};
-            const botones = document.querySelectorAll('.modal-btn');
+            const botones = document.querySelectorAll('#modal-cobro .modal-btn');
             
             if (tipo === 'fiscal') {
                 paqueteDeDatos = { accion: "TiqueFactura", totalVenta: total, tipoComprobante: "C" };
@@ -192,7 +203,6 @@
                 });
 
                 if (respuesta.ok) {
-                    // Si la impresora escupió el ticket bien, registramos la venta
                     registrarVenta(tipo);
                     closeModal(); 
                 } else {
@@ -201,7 +211,6 @@
             } catch (error) {
                 console.error("Error:", error);
                 alert("No me pude comunicar con la impresora por Wi-Fi. (Simulando guardado para pruebas).");
-                // En pruebas, guardamos igual aunque falle la impresora
                 registrarVenta(tipo);
                 closeModal();
             } finally {
@@ -330,6 +339,9 @@
                 tipo: tipoComprobante
             };
 
+            // ACA sumamos la venta al contador del día
+            sumarAVentasDelDia(total);
+
             if (navigator.onLine) {
                 enviarVentaALaNube(nuevaVenta);
             } else {
@@ -341,23 +353,63 @@
         }
 
         function enviarVentaALaNube(venta) {
-            // Acá mandás a tu backend (Render o Sheets) la venta cobrada
             console.log("☁️ Venta enviada exitosamente a la nube:", venta);
         }
 
-        // Escucha automática: cuando vuelve internet, sube todo lo pendiente de golpe
         window.addEventListener('online', () => {
             console.log("🟢 ¡Internet reconectado! Sincronizando ventas pendientes...");
             let cola = JSON.parse(localStorage.getItem('colaVentasOffline')) || [];
             
             if (cola.length > 0) {
-                cola.forEach(venta => {
-                    enviarVentaALaNube(venta);
-                });
+                cola.forEach(venta => { enviarVentaALaNube(venta); });
                 localStorage.removeItem('colaVentasOffline');
                 console.log(`✅ Se subieron a la base de datos ${cola.length} ventas atrasadas.`);
             }
         });
+
+        // --- 8. CONTROL DE VENTAS DEL DÍA ---
+        function sumarAVentasDelDia(monto) {
+            const fechaHoy = new Date().toLocaleDateString('es-AR');
+            // Traemos lo guardado, si no hay nada armamos un contador en 0
+            let datosDia = JSON.parse(localStorage.getItem('ventasDelDia')) || { fecha: fechaHoy, total: 0, tickets: 0 };
+            
+            // Si la fecha de hoy es distinta a la guardada (cambió de día), reseteamos a 0
+            if (datosDia.fecha !== fechaHoy) {
+                datosDia = { fecha: fechaHoy, total: 0, tickets: 0 };
+            }
+            
+            datosDia.total += monto;
+            datosDia.tickets += 1;
+            
+            localStorage.setItem('ventasDelDia', JSON.stringify(datosDia));
+        }
+
+        function verVentasDelDia() {
+            const fechaHoy = new Date().toLocaleDateString('es-AR');
+            let datosDia = JSON.parse(localStorage.getItem('ventasDelDia')) || { fecha: fechaHoy, total: 0, tickets: 0 };
+            
+            // Verificamos si cambió de día antes de mostrar para no dar datos viejos
+            if (datosDia.fecha !== fechaHoy) {
+                datosDia = { fecha: fechaHoy, total: 0, tickets: 0 };
+            }
+
+            document.getElementById('texto-ventas-dia').innerText = '$ ' + datosDia.total.toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('texto-cantidad-tickets').innerText = `${datosDia.tickets} tickets emitidos hoy`;
+            
+            document.getElementById('modal-ventas-dia').style.display = 'flex';
+        }
+
+        function cerrarModalVentasDia() {
+            document.getElementById('modal-ventas-dia').style.display = 'none';
+        }
+
+        function blanquearVentasDia() {
+            if(confirm('¿Seguro que querés poner en cero las ventas de hoy? Esto es útil para arrancar un nuevo turno. No borra las ventas ya enviadas a la nube.')) {
+                const fechaHoy = new Date().toLocaleDateString('es-AR');
+                localStorage.setItem('ventasDelDia', JSON.stringify({ fecha: fechaHoy, total: 0, tickets: 0 }));
+                verVentasDelDia(); // Refrescamos los números en el modal
+            }
+        }
     </script>
 </body>
 </html>
